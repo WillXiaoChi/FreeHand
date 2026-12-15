@@ -18,6 +18,23 @@ def anthropic_session(tmp_path, url, monkeypatch, **cfg):
     return make_session(tmp_path, url, provider="anthropic", api_key_env="FH_ANTHROPIC_KEY", pricing_per_token=None, **cfg)
 
 
+@pytest.mark.parametrize("local", [
+    {"type": "image_url", "image_url": {"url": "file:///tmp/preview.jpg"}},
+    {"type": "input_image", "image_url": "FILE:///tmp/preview.jpg"},
+    {"type": "image_url", "image_url": {"image_url": {"url": "file:///tmp/preview.jpg"}}},
+])
+def test_chat_normalize_parts_rejects_local_file_urls_but_keeps_remote_and_data_urls(local):
+    items = [{"role": "user", "content": [
+        local,
+        {"type": "image_url", "image_url": {"url": "https://example.test/preview.jpg"}},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAAA"}},
+    ]}]
+    parts = providers.Chat.normalize_parts(items)[0]["content"]
+    assert parts[0]["type"] == "text"
+    assert parts[1] == items[0]["content"][1]
+    assert parts[2] == items[0]["content"][2]
+
+
 # ---- Anthropic ---------------------------------------------------------------------------------------------------- #
 def test_anthropic_loop_sends_the_documented_request_and_keeps_thinking_verbatim(tmp_path, monkeypatch):
     srv = FakeAnthropic([[thinking("Check the file first.", "sig-abc"), tool_use("bash", 1, command="echo hi")],

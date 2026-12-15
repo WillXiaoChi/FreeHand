@@ -577,7 +577,9 @@ class ModelError(Exception):
 def image_input_error(body: str) -> bool:
     """Some gateways report image validation as an HTTP 200 stream with an unknown error code."""
     return bool(re.search(r"input_image image_url normalization error|\binvalid_image(?:_[a-z]+)?\b|"
-                          r"\binvalid image\b|\bimage data\b.*\b(?:invalid|valid image|decode)\b", body, re.I))
+                          r"\binvalid image\b|\bimage data\b.*\b(?:invalid|valid image|decode)\b|"
+                          r"error counting image token.*(?:base64|decode)|"
+                          r"(?:base64|decode).*error counting image token", body, re.I | re.S))
 
 
 def _connection_problem(exc: BaseException | None) -> str:

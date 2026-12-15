@@ -14,6 +14,15 @@ NORMALIZATION_ERROR = (
     "input_image image_url normalization error: expected normalized InputImageContentCore.image_url "
     "to contain an inline base64 image data URL; violation: must be a base64 data URL"
 )
+BASE64_COUNT_ERROR = (
+    '{"error": {"message": "error counting image token, media index[0], identifier[base64:file:///tmp/preview.jpg], '
+    'err: failed to decode base64 data: illegal base64 data at input byte 4"}}'
+)
+
+
+def test_base64_count_error_is_identified_as_an_image_error(tmp_path):
+    mod = load_runtime(make_session(tmp_path, "https://example.invalid/v1", auth="none"))
+    assert mod.image_input_error(BASE64_COUNT_ERROR)
 
 
 def append_image(url):
@@ -36,9 +45,11 @@ def images(items):
             for p in i["content"] if p.get("type") == "input_image"]
 
 
+@pytest.mark.parametrize("code,message", [("unknown_error", NORMALIZATION_ERROR),
+                                           ("count_token_failed", BASE64_COUNT_ERROR)])
 @pytest.mark.parametrize("event", ["response.failed", "error"])
 @pytest.mark.parametrize("edited", [True, False], ids=["edited-transcript", "resumed-transcript"])
-def test_streamed_image_rejection_allows_the_agent_to_fix_the_input(tmp_path, event, edited):
+def test_streamed_image_rejection_allows_the_agent_to_fix_the_input(tmp_path, event, edited, code, message):
     requests = []
     bad_url = "file:///tmp/diagnostic-image.png"
     good_url = "data:image/png;base64,iVBORw0KGgo="
@@ -52,7 +63,7 @@ def test_streamed_image_rejection_allows_the_agent_to_fix_the_input(tmp_path, ev
             requests.append(body)
             parts = images(body["input"])
             if any(p["image_url"] == bad_url for p in parts):
-                error = {"code": "unknown_error", "message": NORMALIZATION_ERROR}
+                error = {"code": code, "message": message}
                 failure = ({"type": event, "response": {"status": "failed", "error": error}}
                            if event == "response.failed" else {"type": event, "error": error})
                 send_sse(self, [failure])

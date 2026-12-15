@@ -976,7 +976,8 @@ class Chat:
                 return block
             raw = block.get("image_url")
             if (kind == "image_url" and isinstance(raw, dict)
-                    and isinstance(raw.get("url"), str) and raw["url"]):
+                    and isinstance(raw.get("url"), str) and raw["url"]
+                    and not raw["url"].lower().startswith("file:")):
                 return block
             detail = block.get("detail")
             if kind == "image":
@@ -992,7 +993,7 @@ class Chat:
                     raw = raw["url"]
                     break
                 raw = raw.get("image_url")
-            if isinstance(raw, str) and raw:
+            if isinstance(raw, str) and raw and not raw.lower().startswith("file:"):
                 url = {"url": raw}
                 if detail in ("auto", "low", "high"):
                     url["detail"] = detail
